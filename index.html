@@ -1660,7 +1660,7 @@
             (function () {
                 "use strict";
                 const SKAPI_PROJECT_ID =
-                    "5Aj23WAASla3eFEcZq-7Zd6TgdLUaFxseKMT1qveY";
+                    "5wOFsBQHQ7d3eFEcaA-7Zd6TgdLUaFxseKMT1qveY";
                 const GROUP = "stillwater-lake";
 
                 // ---------------------------------------------------------------- helpers
@@ -5266,10 +5266,14 @@
                 function getCouponChance() {
                     try {
                         const saved = localStorage.getItem(COUPON_CHANCE_KEY);
-                        if (saved === null || !saved.trim()) return DEFAULT_COUPON_CHANCE;
+                        if (saved === null || !saved.trim())
+                            return DEFAULT_COUPON_CHANCE;
                         const chance = Number(saved);
-                        return Number.isFinite(chance) && chance >= 0 && chance <= 1
-                            ? chance : DEFAULT_COUPON_CHANCE;
+                        return Number.isFinite(chance) &&
+                            chance >= 0 &&
+                            chance <= 1
+                            ? chance
+                            : DEFAULT_COUPON_CHANCE;
                     } catch {
                         return DEFAULT_COUPON_CHANCE;
                     }
@@ -5279,9 +5283,15 @@
                 let couponState = { code: "", codes: [] };
 
                 function readCouponState() {
-                    const saved = JSON.parse(localStorage.getItem(COUPON_STORAGE_KEY) || "null");
+                    const saved = JSON.parse(
+                        localStorage.getItem(COUPON_STORAGE_KEY) || "null",
+                    );
                     if (saved === null) return { code: "", codes: [] };
-                    if (!saved || !Array.isArray(saved.codes) || !saved.codes.every(code => typeof code === "string")) {
+                    if (
+                        !saved ||
+                        !Array.isArray(saved.codes) ||
+                        !saved.codes.every((code) => typeof code === "string")
+                    ) {
                         throw new Error("Invalid coupon issuance history");
                     }
                     return {
@@ -5441,7 +5451,10 @@
                     $("coupon-code").textContent = couponState.code;
                     $("coupon-status").textContent = "";
                     $("coupon-email").value = "";
-                    $("coupon-form").querySelector('button[type="submit"]').disabled = couponSending || couponSentCode === couponState.code;
+                    $("coupon-form").querySelector(
+                        'button[type="submit"]',
+                    ).disabled =
+                        couponSending || couponSentCode === couponState.code;
                     $("coupon").showModal();
                 }
                 async function catchCoupon() {
@@ -5449,23 +5462,58 @@
                     // A Web Lock prevents two tabs from claiming the same local code.
                     if (!navigator.locks) return false;
                     try {
-                        return await navigator.locks.request("lake-coupon-issuance", () => {
-                            const state = readCouponState();
-                            const issued = new Set(state.codes);
-                            const inventory = JSON.parse(localStorage.getItem(COUPON_INVENTORY_KEY) || "[]");
-                            if (!Array.isArray(inventory) || !inventory.every(code => typeof code === "string")) return false;
-                            const remaining = [...new Set(inventory)].filter(code => code && !issued.has(code));
-                            if (!remaining.length) return false;
-                            const code = remaining[Math.floor(Math.random() * remaining.length)];
-                            const next = { code, codes: [...state.codes, code] };
-                            // Persist before announcing a win. If storage fails, keep fishing normally.
-                            localStorage.setItem(COUPON_STORAGE_KEY, JSON.stringify(next));
-                            // The issued ledger remains authoritative if this cleanup fails.
-                            try { localStorage.setItem(COUPON_INVENTORY_KEY, JSON.stringify(remaining.filter(value => value !== code))); } catch {}
-                            couponState = next;
-                            startCouponCelebration();
-                            return true;
-                        });
+                        return await navigator.locks.request(
+                            "lake-coupon-issuance",
+                            () => {
+                                const state = readCouponState();
+                                const issued = new Set(state.codes);
+                                const inventory = JSON.parse(
+                                    localStorage.getItem(
+                                        COUPON_INVENTORY_KEY,
+                                    ) || "[]",
+                                );
+                                if (
+                                    !Array.isArray(inventory) ||
+                                    !inventory.every(
+                                        (code) => typeof code === "string",
+                                    )
+                                )
+                                    return false;
+                                const remaining = [
+                                    ...new Set(inventory),
+                                ].filter((code) => code && !issued.has(code));
+                                if (!remaining.length) return false;
+                                const code =
+                                    remaining[
+                                        Math.floor(
+                                            Math.random() * remaining.length,
+                                        )
+                                    ];
+                                const next = {
+                                    code,
+                                    codes: [...state.codes, code],
+                                };
+                                // Persist before announcing a win. If storage fails, keep fishing normally.
+                                localStorage.setItem(
+                                    COUPON_STORAGE_KEY,
+                                    JSON.stringify(next),
+                                );
+                                // The issued ledger remains authoritative if this cleanup fails.
+                                try {
+                                    localStorage.setItem(
+                                        COUPON_INVENTORY_KEY,
+                                        JSON.stringify(
+                                            remaining.filter(
+                                                (value) => value !== code,
+                                            ),
+                                        ),
+                                    );
+                                } catch {}
+                                couponState = next;
+                                startCouponCelebration();
+                                return true;
+                            },
+                        );
                     } catch (error) {
                         console.warn("Coupon issuance unavailable", error);
                         return false;
@@ -5478,24 +5526,40 @@
                 let couponSentCode = "";
                 $("coupon-form").addEventListener("submit", async (event) => {
                     event.preventDefault();
-                    if (couponSending || couponSentCode === couponState.code || !$("coupon-form").reportValidity()) return;
+                    if (
+                        couponSending ||
+                        couponSentCode === couponState.code ||
+                        !$("coupon-form").reportValidity()
+                    )
+                        return;
                     const code = couponState.code;
                     if (!code) return;
                     const email = $("coupon-email").value.trim();
-                    const button = $("coupon-form").querySelector('button[type="submit"]');
+                    const button = $("coupon-form").querySelector(
+                        'button[type="submit"]',
+                    );
                     couponSending = true;
                     button.disabled = true;
                     $("coupon-status").textContent = "쿠폰을 보내는 중이에요…";
-                    const url = new URL("https://ap22.skapi.dev/tg/ap22aAwOFsBQHQ7deFEc/sendcoupon");
+                    const url = new URL(
+                        "https://ap22.skapi.dev/tg/ap22aAwOFsBQHQ7deFEc/sendcoupon",
+                    );
                     url.searchParams.set("email", email);
                     url.searchParams.set("code", code);
                     try {
-                        const response = await fetch(url, { method: "GET", cache: "no-store", referrerPolicy: "no-referrer" });
-                        if (!response.ok) throw new Error("Coupon delivery failed");
+                        const response = await fetch(url, {
+                            method: "GET",
+                            cache: "no-store",
+                            referrerPolicy: "no-referrer",
+                        });
+                        if (!response.ok)
+                            throw new Error("Coupon delivery failed");
                         couponSentCode = code;
-                        $("coupon-status").textContent = "쿠폰 이메일 전송 요청이 접수되었어요. 받은편지함과 스팸함을 확인해 주세요.";
+                        $("coupon-status").textContent =
+                            "쿠폰 이메일 전송 요청이 접수되었어요. 받은편지함과 스팸함을 확인해 주세요.";
                     } catch {
-                        $("coupon-status").textContent = "전송 결과를 확인하지 못했어요. 다시 시도하기 전에 받은편지함을 확인해 주세요.";
+                        $("coupon-status").textContent =
+                            "전송 결과를 확인하지 못했어요. 다시 시도하기 전에 받은편지함을 확인해 주세요.";
                     } finally {
                         couponSending = false;
                         button.disabled = couponSentCode === couponState.code;
